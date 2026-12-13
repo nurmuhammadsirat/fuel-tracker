@@ -1,0 +1,8 @@
+*
+!frontend/
+frontend/**
+!frontend/index.html
+!frontend/app.js
+!frontend/styles.css
+!frontend/favicon.ico
+!frontend/fill-ups-template.csv

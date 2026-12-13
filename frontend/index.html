@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Fuel Tracker — Fuel dashboard</title>
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M3 21h12M5 21V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M5 12h8m0 2h2a2 2 0 0 1 2 2v1.5a1.5 1.5 0 0 0 3 0V9l-3-3m1 1.5V10l2 1"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="m5 10 1.5-4.2A2 2 0 0 1 8.4 4.5h7.2a2 2 0 0 1 1.9 1.3L19 10M5 10a2 2 0 0 0-2 2v5h18v-5a2 2 0 0 0-2-2zm0 7v2m14-2v2M7 13.5h1m8 0h1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h18m-5 2.5h2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V7m18 7h-4"/></symbol>
+    <symbol id="i-road" viewBox="0 0 24 24"><path d="M7 3 3 21M17 3l4 18M12 4v3m0 4v2m0 4v3"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M5 18a9 9 0 1 1 14 0M12 13l4-4M7 12H6m6-5V6m6 6h-1"/><circle cx="12" cy="14" r="1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 6 4 4M5 15l-1 5 5-1L20 8a2.8 2.8 0 0 0-4-4Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <aside class="sidebar" aria-label="Garage navigation">
+    <a class="brand" href="#overview">
+      <span class="brand-icon"><svg class="icon"><use href="#i-fuel"/></svg></span>
+      <span>Fuel Tracker</span>
+    </a>
+    <div class="garage">
+      <label for="vehicle-select">Your garage</label>
+      <select id="vehicle-select" disabled></select>
+      <button class="add-car" type="button" aria-label="Add vehicle" title="Add vehicle" data-action="add-car" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    </div>
+    <nav class="navigation" aria-label="Dashboard">
+      <a href="#overview" data-view="overview" aria-current="page"><svg class="icon"><use href="#i-grid"/></svg> Overview</a>
+      <a href="#history" data-view="history"><svg class="icon"><use href="#i-list"/></svg> Fuel history</a>
+    </nav>
+    <div class="sidebar-footer">
+      <svg class="icon"><use href="#i-archive"/></svg>
+      <span>Stored on this device</span>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header class="page-heading">
+      <h1 id="page-title">Fuel dashboard</h1>
+      <div class="page-actions" id="fill-up-actions" hidden>
+        <button class="button secondary" type="button" data-action="import">Import CSV</button>
+        <button class="button primary" id="log-button" type="button" data-action="log"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Log fuel</button>
+      </div>
+    </header>
+    <p class="page-error" id="storage-error" role="alert" hidden></p>
+    <noscript><p class="page-error">Enable JavaScript to save fill-ups and calculate your fuel statistics.</p></noscript>
+
+    <section class="card garage-empty" id="garage-empty" aria-labelledby="garage-empty-title" hidden>
+      <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg></span>
+      <h2 id="garage-empty-title">No vehicles yet</h2>
+      <p>Add a vehicle to log fuel or import a CSV.</p>
+      <button class="button primary" type="button" data-action="add-car">Add vehicle</button>
+    </section>
+
+    <div id="dashboard" hidden>
+      <section class="hero" id="hero" aria-labelledby="vehicle-name">
+        <img class="hero-photo" id="hero-photo" alt="" hidden>
+        <div class="hero-content">
+          <span class="hero-label"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg>Selected vehicle</span>
+          <h2 id="vehicle-name"></h2>
+          <p class="hero-meta" id="vehicle-meta" hidden></p>
+          <p class="hero-date"><svg class="icon"><use href="#i-calendar"/></svg><span id="last-fill"></span></p>
+        </div>
+        <button class="hero-edit" type="button" aria-label="Edit vehicle" title="Edit vehicle" data-action="edit-car"><svg class="icon"><use href="#i-edit"/></svg></button>
+      </section>
+
+      <section class="overview" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <h2 id="overview-title">Fuel overview</h2>
+          <div class="filters">
+            <label for="currency-filter" class="sr-only">Analytics currency</label>
+            <select id="currency-filter" hidden></select>
+            <label for="period-filter" class="sr-only">Time period</label>
+            <select id="period-filter">
+              <option value="all">All time</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="365">Last 12 months</option>
+            </select>
+          </div>
+        </div>
+        <div class="metrics">
+          <article class="card metric">
+            <div class="metric-label"><span class="tile"><svg class="icon"><use href="#i-wallet"/></svg></span><h3>Fuel spending</h3></div>
+            <p class="metric-value" id="total-paid"></p><p class="metric-note" id="paid-note"></p>
+          </article>
+          <article class="card metric">
+            <div class="metric-label"><span class="tile"><svg class="icon"><use href="#i-fuel"/></svg></span><h3>Fuel purchased</h3></div>
+            <p class="metric-value" id="total-fuel"></p><p class="metric-note" id="fuel-note"></p>
+          </article>
+          <article class="card metric">
+            <div class="metric-label"><span class="tile"><svg class="icon"><use href="#i-road"/></svg></span><h3>Distance logged</h3></div>
+            <p class="metric-value" id="total-distance"></p><p class="metric-note" id="distance-note"></p>
+          </article>
+          <article class="card metric">
+            <div class="metric-label"><span class="tile"><svg class="icon"><use href="#i-gauge"/></svg></span><h3>Avg. consumption</h3></div>
+            <p class="metric-value" id="consumption"></p><p class="metric-note" id="economy"></p>
+          </article>
+        </div>
+
+        <div class="analysis-grid">
+          <article class="card chart-card" aria-labelledby="chart-title">
+            <div class="card-heading">
+              <div><h3 id="chart-title">Fuel trends</h3><p id="chart-caption">Monthly consumption · L/100 km</p></div>
+              <label class="sr-only" for="chart-type">Trend metric</label>
+              <select id="chart-type">
+                <option value="consumption">Efficiency</option>
+                <option value="price">Fuel price</option>
+              </select>
+            </div>
+            <div class="chart-wrap" id="chart-wrap">
+              <canvas id="fuel-chart" role="img" aria-label="Fuel trend"></canvas>
+            </div>
+            <p class="chart-empty" id="chart-empty" hidden></p>
+            <details class="chart-data" id="chart-data">
+              <summary>Monthly values</summary>
+              <dl id="monthly-values"></dl>
+            </details>
+          </article>
+          <article class="card costs-card" aria-labelledby="cost-title">
+            <div class="card-heading"><div><h3 id="cost-title">Cost breakdown</h3><p id="cost-caption"></p></div></div>
+            <dl class="cost-list">
+              <div><dt>Fuel before discounts</dt><dd id="gross-paid"></dd></div>
+              <div><dt>Discounts saved</dt><dd class="savings" id="discount-saved"></dd></div>
+              <div><dt>Price per litre before discounts</dt><dd id="gross-price"></dd></div>
+              <div><dt>Effective price per litre</dt><dd id="avg-price"></dd></div>
+              <div><dt>Fuel cost per 100 km</dt><dd id="trip-cost"></dd></div>
+            </dl>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <section id="history" class="card history" aria-labelledby="history-title" hidden>
+      <div class="card-heading history-heading">
+        <div><h2 id="history-title">Recent fill-ups</h2><p id="history-note"></p></div>
+        <a class="text-action" id="history-link" href="#history">View history <svg class="icon"><use href="#i-arrow"/></svg></a>
+        <label class="sr-only" for="history-sort">Sort fuel history</label>
+        <select id="history-sort" autocomplete="off" hidden>
+          <option value="date:desc">Date · Newest first</option>
+          <option value="date:asc">Date · Oldest first</option>
+          <option value="station:asc">Station · A to Z</option>
+          <option value="station:desc">Station · Z to A</option>
+          <option value="litres:asc">Fuel · Low to high</option>
+          <option value="litres:desc">Fuel · High to low</option>
+          <option value="paid:asc">Paid · Low to high</option>
+          <option value="paid:desc">Paid · High to low</option>
+          <option value="distance:asc">Distance · Low to high</option>
+          <option value="distance:desc">Distance · High to low</option>
+          <option value="consumption:asc">L/100 km · Low to high</option>
+          <option value="consumption:desc">L/100 km · High to low</option>
+        </select>
+      </div>
+      <table class="history-table" id="history-table" hidden>
+        <thead><tr><th scope="col" data-sort-column="date">Date</th><th scope="col" data-sort-column="station">Station</th><th scope="col" data-sort-column="litres">Fuel</th><th scope="col" data-sort-column="paid">Paid</th><th scope="col" data-sort-column="distance" class="optional-column">Distance</th><th scope="col" data-sort-column="consumption" class="optional-column">L/100 km</th><th scope="col"><span class="sr-only">Details</span></th></tr></thead>
+        <tbody id="fill-up-rows"></tbody>
+      </table>
+      <div class="history-empty" id="history-empty" hidden>
+        <span class="tile"><svg class="icon"><use href="#i-fuel"/></svg></span>
+        <h3>No fill-ups yet</h3>
+        <button type="button" class="button secondary" data-action="log">Log fuel</button>
+      </div>
+      <div class="pagination" id="pagination" hidden>
+        <button class="button secondary" type="button" data-action="previous">Previous</button>
+        <span id="page-count"></span>
+        <button class="button secondary" type="button" data-action="next">Next</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="car-dialog" aria-labelledby="car-dialog-title">
+    <form id="car-form">
+      <header class="dialog-header">
+        <div><h2 id="car-dialog-title">Add vehicle</h2><p>Each vehicle has its own fuel log.</p></div>
+        <button class="icon-button" type="button" aria-label="Close" data-action="close"><svg class="icon"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="dialog-body form-grid">
+        <label class="wide">Vehicle name<input name="name" maxlength="80" required autofocus></label>
+        <label>Year <span class="field-hint">(optional)</span><input name="year" inputmode="numeric" pattern="[0-9]{4}"></label>
+        <label>Engine / trim <span class="field-hint">(optional)</span><input name="trim" maxlength="50"></label>
+        <label class="wide">Default currency<select name="currency" data-currencies></select></label>
+        <label class="wide">Dashboard photo <span class="field-hint">(optional)</span><input type="file" name="photo" accept="image/*"></label>
+        <div class="wide vehicle-photo-preview" id="vehicle-photo-preview" hidden>
+          <img id="car-photo-preview" alt="Dashboard photo preview" hidden>
+          <button class="button secondary" type="button" id="remove-car-photo">Remove photo</button>
+        </div>
+        <p class="form-error wide" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-actions">
+        <button class="button secondary" type="button" data-action="close">Cancel</button>
+        <button class="button primary" type="submit" id="car-submit">Add vehicle</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-dialog-title">
+    <form id="entry-form">
+      <header class="dialog-header">
+        <div><h2 id="entry-dialog-title">Log fuel</h2><p id="entry-vehicle"></p></div>
+        <button class="icon-button" type="button" aria-label="Close" data-action="close"><svg class="icon"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="dialog-body form-grid">
+        <label>Date<input type="date" name="date" required></label>
+        <label>Fuel added (L)<input type="number" name="litres" min="0.001" max="100000" step="0.001" inputmode="decimal" placeholder="0.000" required autofocus></label>
+        <label>Paid after discounts<input type="number" name="paid" min="0" max="10000000" step="any" inputmode="decimal" placeholder="0.00" aria-describedby="paid-help" required></label>
+        <label>Currency<select name="currency" data-currencies></select></label>
+        <label class="wide">Distance since previous fill-up (km) <span class="field-hint">(optional)</span><input type="number" name="distance" min="0" max="10000000" step="any" inputmode="decimal" placeholder="e.g. 654.3" aria-describedby="distance-help"><small id="distance-help">Enter your trip meter reading to calculate consumption.</small></label>
+        <label class="wide">Petrol station <span class="field-hint">(optional)</span><input name="station" list="stations" maxlength="80"><datalist id="stations"></datalist></label>
+        <details class="entry-extras wide" id="entry-extras">
+          <summary>Fuel grade, gauge, discounts and notes</summary>
+          <div class="form-grid extras-grid">
+            <label>Octane rating<input name="octane" list="octane-grades" maxlength="16" placeholder="e.g. 91"><datalist id="octane-grades"><option value="91"><option value="95"><option value="98"></datalist></label>
+            <label>Gauge before fill-up<select name="gauge"><option value="">Select level</option><option>Empty</option><option>1/8</option><option>1/4</option><option>3/8</option><option>1/2</option><option>5/8</option><option>3/4</option><option>7/8</option><option>Full</option></select></label>
+            <label>Additional discount<input type="number" name="discount" min="0" max="10000000" step="any" inputmode="decimal" placeholder="0.00" aria-describedby="paid-help"></label>
+            <label>Discount reason<input name="reason" maxlength="100"></label>
+            <label class="wide">Notes<textarea name="notes" rows="2" maxlength="500"></textarea></label>
+          </div>
+        </details>
+        <p class="form-error wide" role="alert" hidden></p>
+      </div>
+      <p class="sr-only" id="paid-help">Enter the amount you paid after discounts. Record any additional discount separately.</p>
+      <footer class="dialog-actions">
+        <button class="button secondary" type="button" data-action="close">Cancel</button>
+        <button class="button primary" type="submit">Save fill-up</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-dialog-title" aria-describedby="import-vehicle">
+    <form id="import-form">
+      <header class="dialog-header">
+        <div><h2 id="import-dialog-title">Import fill-ups from CSV</h2><p id="import-vehicle"></p></div>
+        <button class="icon-button" type="button" aria-label="Close" data-action="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="dialog-body form-grid">
+        <label class="wide">CSV file<input type="file" name="file" accept=".csv,text/csv" aria-describedby="import-help" required autofocus></label>
+        <p class="wide import-help" id="import-help">Each row adds one fill-up to this vehicle. Existing fill-ups stay in the log.</p>
+        <a class="text-action wide import-template" href="fill-ups-template.csv" download>Download blank CSV template</a>
+        <details class="entry-extras wide csv-format">
+          <summary>CSV format</summary>
+          <ul>
+            <li>Use a UTF-8, comma-separated file with a header row. Column order can vary.</li>
+            <li>Include <code>date</code> (YYYY-MM-DD, today or earlier), <code>litres</code> (positive, up to three decimal places), and <code>paid</code> (total after discounts).</li>
+            <li>Optional columns are <code>currency</code>, <code>distance</code>, <code>station</code>, <code>octane</code>, <code>gauge</code>, <code>discount</code>, <code>reason</code>, and <code>notes</code>. Omit unused columns or leave their cells blank.</li>
+            <li>Use a decimal point and plain numbers. <code>distance</code> is kilometres since the previous fill-up. <code>discount</code> is the total saved. Use a currency code like <code>NZD</code> or leave <code>currency</code> blank to use the vehicle’s default.</li>
+            <li>Use <code>Empty</code>, <code>Full</code>, or one of <code>1/8</code>, <code>1/4</code>, <code>3/8</code>, <code>1/2</code>, <code>5/8</code>, <code>3/4</code>, <code>7/8</code> for <code>gauge</code>.</li>
+            <li>Quote fields containing commas, quotes, or line breaks. Use two double quotes to represent one inside a quoted field.</li>
+          </ul>
+        </details>
+        <p class="form-error wide" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-actions">
+        <button class="button secondary" type="button" data-action="close">Cancel</button>
+        <button class="button primary" type="submit">Import fill-ups</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="detail-dialog" aria-labelledby="detail-title">
+    <header class="dialog-header">
+      <div><h2 id="detail-title">Fill-up details</h2><p id="detail-subtitle"></p></div>
+      <button class="icon-button" type="button" aria-label="Close" data-action="close"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="dialog-body">
+      <dl class="detail-list" id="detail-list"></dl>
+      <p class="form-error" id="detail-error" role="alert" hidden></p>
+    </div>
+    <footer class="dialog-actions">
+      <button class="button danger" type="button" data-action="delete-entry">Delete</button>
+      <button class="button secondary" type="button" data-action="edit-entry">Edit fill-up</button>
+    </footer>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>
