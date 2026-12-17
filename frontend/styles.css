@@ -134,17 +134,24 @@ select:hover { border-color: #9eafa1; }
 .text-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; color: var(--forest); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .text-action:hover { text-decoration: underline; }
 .text-action .icon { width: 16px; height: 16px; }
+.history-scroll { overflow-x: auto; }
+.history-scroll:focus-visible { outline-offset: -2px; }
+[data-page="history"] .history-table { min-width: 600px; }
 .history-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
 .history-table :is(th, td) { padding: 10px 5px; text-align: left; overflow-wrap: anywhere; }
 .history-table :is(th, td):first-child { padding-left: 19px; width: 21%; }
 .history-table :is(th, td):nth-child(2) { width: 22%; }
-.history-table :is(th, td):last-child { padding-right: 15px; width: 63px; }
+.history-table :is(th, td):last-child { padding-right: 15px; }
+.history-table .history-detail-column { width: 63px; }
 .history-table th { background: #f7f9f6; color: var(--muted); font-weight: 650; border-block: 1px solid var(--line); }
 .history-table td { border-bottom: 1px solid #edf0eb; }
 .history-table tbody tr:last-child td { border-bottom: 0; }
-.history-table tbody tr:hover { background: #f8faf7; }
+.history-table tbody tr:is(:hover, :focus-within) { background: #f8faf7; }
+.history-table tr[data-entry-id] { cursor: pointer; }
+.history-date-button { min-height: 24px; padding: 0; border: 0; background: none; color: var(--forest); font: inherit; text-align: left; }
+.history-date-button:is(:hover, :focus-visible) { text-decoration: underline; }
 .history-table td:first-child, .history-table td:nth-child(4) { font-weight: 690; }
-#history-table td:last-child { padding-block: 3px; }
+.history-table td.history-detail-column { padding-block: 3px; }
 .mobile-station { display: none; }
 .icon-button { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--forest); }
 .icon-button:hover { background: var(--mint); }
@@ -242,9 +249,10 @@ dialog::backdrop { background: #12261cb0; }
   .chart-card, .costs-card, .history-heading { padding: 13px 12px; }
   .chart-wrap { height: 168px; }
   .history { margin-top: 12px; }
-  .history-table .optional-column, .history-table .station-column, .history-table th:nth-child(2) { display: none; }
-  .history-table :is(th, td):first-child { padding-left: 12px; width: 42%; }
-  .history-table :is(th, td):last-child { padding-right: 2px; width: 45px; }
+  [data-page="overview"] .history-table :is(.optional-column, .station-column, th:nth-child(2)) { display: none; }
+  .history-table :is(th, td):first-child { padding-left: 12px; }
+  [data-page="overview"] .history-table :is(th, td):first-child { width: 42%; }
+  .history-table .history-detail-column { padding-right: 2px; width: 45px; }
   .mobile-station { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--muted); }
   .pagination { justify-content: space-between; padding-inline: 10px; }
   .dialog-header, .dialog-body, .dialog-actions { padding-inline: 14px; }

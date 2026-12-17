@@ -15,6 +15,7 @@ const currencyFilter = byId('currency-filter');
 const vehicleSelect = byId('vehicle-select');
 const defaultVehicleToggle = byId('default-vehicle');
 const historySort = byId('history-sort');
+const fillUpRows = byId('fill-up-rows');
 const chartType = byId('chart-type');
 const chart = byId('fuel-chart');
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -565,7 +566,8 @@ function renderHistory(car, entries, fullHistory) {
   historySort.disabled = !entries.length;
   const [column, direction] = (fullHistory ? historySort.value : defaultHistorySort).split(':');
   const table = byId('history-table');
-  table.hidden = !entries.length;
+  byId('history-scroll').hidden = !entries.length;
+  byId('history-detail-heading').hidden = fullHistory;
   table.querySelector('[aria-sort]')?.removeAttribute('aria-sort');
   table.querySelector('[data-sort-column="' + column + '"]').setAttribute('aria-sort',
     direction === 'asc' ? 'ascending' : 'descending');
@@ -580,26 +582,33 @@ function renderHistory(car, entries, fullHistory) {
   const visible = sortHistory(entries, column, direction).slice(from, from + (fullHistory ? pageSize : 5));
   const rows = visible.map((entry) => {
     const row = makeNode('tr');
-    const date = makeNode('td', '', formatDate(entry.date));
-    if (entry.station) date.append(makeNode('span', 'mobile-station', entry.station));
+    const date = makeNode('td');
+    const dateText = formatDate(entry.date);
     const paid = money(entry.paid, entry.currency) + (entry.currency !== car.currency ? ' ' + entry.currency : '');
     const consumption = entryConsumption(entry);
-    const detail = makeNode('td');
-    const button = makeNode('button', 'icon-button');
+    const button = makeNode('button', fullHistory ? 'history-date-button' : 'icon-button');
     button.type = 'button';
-    button.dataset.id = entry.id;
-    button.dataset.action = 'view-entry';
-    button.setAttribute('aria-label', 'View fill-up on ' + formatDate(entry.date) + ', ' + paid);
-    button.append(icon('chevron'));
-    detail.append(button);
+    button.setAttribute('aria-label', 'View fill-up on ' + dateText + ', ' + paid);
     row.append(date, makeNode('td', 'station-column', entry.station || '—'),
       makeNode('td', '', number(entry.litres, 3) + ' L'), makeNode('td', '', paid),
       makeNode('td', 'optional-column', entry.distance === null ? '—' : number(entry.distance, 1) + ' km'),
-      makeNode('td', 'optional-column', consumption === null ? '—' : number(consumption, 2)),
-      detail);
+      makeNode('td', 'optional-column', consumption === null ? '—' : number(consumption, 2)));
+    if (fullHistory) {
+      row.dataset.entryId = entry.id;
+      button.textContent = dateText;
+      date.append(button);
+    } else {
+      date.textContent = dateText;
+      if (entry.station) date.append(makeNode('span', 'mobile-station', entry.station));
+      button.dataset.entryId = entry.id;
+      button.append(icon('chevron'));
+      const detail = makeNode('td', 'history-detail-column');
+      detail.append(button);
+      row.append(detail);
+    }
     return row;
   });
-  byId('fill-up-rows').replaceChildren(...rows);
+  fillUpRows.replaceChildren(...rows);
 }
 
 function viewFromLocation() {
@@ -875,6 +884,10 @@ defaultVehicleToggle.addEventListener('change', async () => {
     defaultVehicleToggle.disabled = false;
   }
 });
+fillUpRows.addEventListener('click', (event) => {
+  const target = event.target.closest('[data-entry-id]');
+  if (target) showEntry(state.entries.find((entry) => entry.id === target.dataset.entryId));
+});
 historySort.addEventListener('change', () => {
   const car = activeCar();
   if (!car) return;
@@ -926,7 +939,6 @@ document.addEventListener('click', (event) => {
   if (action === 'edit-car') openCarForm(activeCar());
   if (action === 'log') openEntryForm();
   if (action === 'import') openImportForm(activeCar());
-  if (action === 'view-entry') showEntry(carEntries(activeCar()).find((entry) => entry.id === button.dataset.id));
   if (action === 'edit-entry') {
     const entry = state.entries.find((item) => item.id === viewedEntryId);
     if (entry) {

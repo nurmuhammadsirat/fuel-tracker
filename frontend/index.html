@@ -175,10 +175,22 @@
           <option value="consumption:desc">L/100 km · High to low</option>
         </select>
       </div>
-      <table class="history-table" id="history-table" hidden>
-        <thead><tr><th scope="col" data-sort-column="date">Date</th><th scope="col" data-sort-column="station">Station</th><th scope="col" data-sort-column="litres">Fuel</th><th scope="col" data-sort-column="paid">Paid</th><th scope="col" data-sort-column="distance" class="optional-column">Distance</th><th scope="col" data-sort-column="consumption" class="optional-column">L/100 km</th><th scope="col"><span class="sr-only">Details</span></th></tr></thead>
-        <tbody id="fill-up-rows"></tbody>
-      </table>
+      <div class="history-scroll" id="history-scroll" role="region" aria-label="Fuel entries" tabindex="0" hidden>
+        <table class="history-table" id="history-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort-column="date">Date</th>
+              <th scope="col" data-sort-column="station">Station</th>
+              <th scope="col" data-sort-column="litres">Fuel</th>
+              <th scope="col" data-sort-column="paid">Paid</th>
+              <th scope="col" data-sort-column="distance" class="optional-column">Distance</th>
+              <th scope="col" data-sort-column="consumption" class="optional-column">L/100 km</th>
+              <th scope="col" class="history-detail-column" id="history-detail-heading"><span class="sr-only">Details</span></th>
+            </tr>
+          </thead>
+          <tbody id="fill-up-rows"></tbody>
+        </table>
+      </div>
       <div class="history-empty" id="history-empty" hidden>
         <span class="tile"><svg class="icon"><use href="#i-fuel"/></svg></span>
         <h3>No fill-ups yet</h3>
