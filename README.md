@@ -12,10 +12,10 @@ With Docker running, build and start Fuel Tracker from the repository root, wher
 
 ```sh
 docker build -t fuel-tracker .
-docker run --rm -p 127.0.0.1:8080:8080 -v fuel-tracker-data:/data fuel-tracker
+docker run --rm -p 127.0.0.1:60000:60000 -v fuel-tracker-data:/data fuel-tracker
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser. Press `Ctrl+C` to stop the container. Express serves the app and the API from the same address. The named volume keeps the SQLite database when the container is replaced.
+Open [http://localhost:60000](http://localhost:60000) in your browser. Press `Ctrl+C` to stop the container. Express serves the app and the API from the same address. The named volume keeps the SQLite database when the container is replaced.
 
 On Windows, run the commands from a Windows terminal or a WSL 2 distribution with Docker Desktop integration enabled. [Docker Desktop WSL 2 setup](https://docs.docker.com/desktop/features/wsl/#enable-docker-in-a-wsl-2-distribution)
 
@@ -28,11 +28,11 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser. Set `FUEL_TRACKER_PORT` to change the port or `FUEL_TRACKER_DATA_DIR` to change the database directory.
+Open [http://localhost:60000](http://localhost:60000) in your browser. Set `FUEL_TRACKER_PORT` to change the port or `FUEL_TRACKER_DATA_DIR` to change the database directory.
 
 ## Use it on your phone and desktop
 
-Run one server on a computer on your home network. For Docker, replace the loopback port mapping with `-p <server-lan-ip>:8080:8080`, using the computer's LAN IP address. For a native Node.js run, set `FUEL_TRACKER_HOST` to that IP address when starting the server. Then open `http://<server-lan-ip>:8080` on both devices.
+Run one server on a computer on your home network. For Docker, replace the loopback port mapping with `-p <server-lan-ip>:60000:60000`, using the computer's LAN IP address. For a native Node.js run, set `FUEL_TRACKER_HOST` to that IP address when starting the server. Then open `http://<server-lan-ip>:60000` on both devices.
 
 Fuel Tracker provides one shared garage without a sign-in screen. Run it on a trusted private network.
 

@@ -8,7 +8,7 @@ const { RequestError, recordId, vehicle, fillUp, fillUps } = require('./validati
 
 const dataDirectory = resolve(process.env.FUEL_TRACKER_DATA_DIR || join(__dirname, '..', 'data'));
 const host = process.env.FUEL_TRACKER_HOST || '127.0.0.1';
-const port = Number(process.env.FUEL_TRACKER_PORT || 8080);
+const port = Number(process.env.FUEL_TRACKER_PORT || 60000);
 mkdirSync(dataDirectory, { recursive: true });
 const store = openStore(join(dataDirectory, 'fuel-tracker.sqlite'));
 

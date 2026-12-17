@@ -9,6 +9,6 @@ COPY frontend/ frontend/
 
 ENV FUEL_TRACKER_HOST=0.0.0.0 \
     FUEL_TRACKER_DATA_DIR=/data
-EXPOSE 8080
+EXPOSE 60000
 USER node
 CMD ["node", "backend/server.js"]
