@@ -2,6 +2,10 @@
 
 Fuel Tracker is a browser-based fuel log for one or more vehicles. Use it to track how much fuel you buy, what you spend, and how your fuel consumption changes over time.
 
+## DISCLAIMER
+
+**THIS IS ENTIRELY VIBE-CODED FOR PERSONAL USE AND IS NOT PRODUCTION-READY.**
+
 ## Run with Docker
 
 With Docker running, build and start Fuel Tracker from the repository root, where `Dockerfile` is located.
