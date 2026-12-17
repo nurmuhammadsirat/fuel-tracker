@@ -5,6 +5,12 @@ frontend/**
 !frontend/app.js
 !frontend/styles.css
 !frontend/favicon.ico
+!frontend/manifest.webmanifest
+!frontend/service-worker.js
+!frontend/icons/
+!frontend/icons/apple-touch-icon.png
+!frontend/icons/icon-192.png
+!frontend/icons/icon-512.png
 !frontend/fill-ups-template.csv
 !backend/
 backend/**
