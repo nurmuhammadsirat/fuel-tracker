@@ -602,10 +602,14 @@ function renderHistory(car, entries, fullHistory) {
   byId('fill-up-rows').replaceChildren(...rows);
 }
 
+function viewFromLocation() {
+  return location.hash === '#history' ? 'history' : 'overview';
+}
+
 function render() {
   const car = activeCar();
-  const fullHistory = location.hash === '#history';
-  const view = fullHistory ? 'history' : 'overview';
+  const view = viewFromLocation();
+  const fullHistory = view === 'history';
   byId('main').dataset.page = view;
   document.querySelectorAll('[data-view]').forEach((link) => {
     if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
@@ -884,10 +888,14 @@ for (const filter of [periodFilter, currencyFilter, chartType]) {
   });
 }
 new ResizeObserver(drawChart).observe(byId('chart-wrap'));
-window.addEventListener('hashchange', () => {
+function showLocationView() {
+  if (byId('main').dataset.page === viewFromLocation()) return;
   resetHistoryView();
   window.scrollTo(0, 0);
-});
+}
+
+window.addEventListener('popstate', showLocationView);
+window.addEventListener('hashchange', showLocationView);
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) resetHistoryView();
 });
@@ -899,6 +907,17 @@ for (const dialog of [carDialog, entryDialog, importDialog, detailDialog]) {
 }
 
 document.addEventListener('click', (event) => {
+  const viewLink = event.target.closest('a[href="#overview"], a[href="#history"]');
+  if (viewLink) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (location.hash !== viewLink.hash) {
+      window.history.pushState(null, '', viewLink.hash);
+      showLocationView();
+    }
+    return;
+  }
+
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const action = button.dataset.action;
