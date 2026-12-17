@@ -163,8 +163,6 @@
         <select id="history-sort" autocomplete="off" hidden>
           <option value="date:desc">Date · Newest first</option>
           <option value="date:asc">Date · Oldest first</option>
-          <option value="station:asc">Station · A to Z</option>
-          <option value="station:desc">Station · Z to A</option>
           <option value="litres:asc">Fuel · Low to high</option>
           <option value="litres:desc">Fuel · High to low</option>
           <option value="paid:asc">Paid · Low to high</option>
@@ -173,6 +171,10 @@
           <option value="distance:desc">Distance · High to low</option>
           <option value="consumption:asc">L/100 km · Low to high</option>
           <option value="consumption:desc">L/100 km · High to low</option>
+          <option value="economy:asc">km/L · Low to high</option>
+          <option value="economy:desc">km/L · High to low</option>
+          <option value="tripCost:asc">Cost per 100 km · Low to high</option>
+          <option value="tripCost:desc">Cost per 100 km · High to low</option>
         </select>
       </div>
       <div class="history-scroll" id="history-scroll" role="region" aria-label="Fuel entries" tabindex="0" hidden>
@@ -180,12 +182,17 @@
           <thead>
             <tr>
               <th scope="col" data-sort-column="date">Date</th>
-              <th scope="col" data-sort-column="station">Station</th>
+              <th scope="col" class="recent-column station-column">Station</th>
               <th scope="col" data-sort-column="litres">Fuel</th>
               <th scope="col" data-sort-column="paid">Paid</th>
               <th scope="col" data-sort-column="distance" class="optional-column">Distance</th>
-              <th scope="col" data-sort-column="consumption" class="optional-column">L/100 km</th>
-              <th scope="col" class="history-detail-column" id="history-detail-heading"><span class="sr-only">Details</span></th>
+              <th scope="col" data-sort-column="consumption" class="optional-column">
+                <span class="recent-column">L/100 km</span>
+                <span class="full-history-column">Mileage (L/100 km)</span>
+              </th>
+              <th scope="col" data-sort-column="economy" class="full-history-column">Mileage (km/L)</th>
+              <th scope="col" data-sort-column="tripCost" class="full-history-column">Cost ($/100 km)</th>
+              <th scope="col" class="recent-column history-detail-column"><span class="sr-only">Details</span></th>
             </tr>
           </thead>
           <tbody id="fill-up-rows"></tbody>
@@ -196,15 +203,10 @@
         <h3>No fill-ups yet</h3>
         <button type="button" class="button secondary" data-action="log">Log fuel</button>
       </div>
-      <div class="pagination" id="pagination" hidden>
-        <button class="button secondary" type="button" data-action="previous">Previous</button>
-        <span id="page-count"></span>
-        <button class="button secondary" type="button" data-action="next">Next</button>
-      </div>
     </section>
   </main>
 
-  <dialog id="car-dialog" aria-labelledby="car-dialog-title">
+  <dialog id="car-dialog" closedby="any" aria-labelledby="car-dialog-title">
     <form id="car-form">
       <header class="dialog-header">
         <div><h2 id="car-dialog-title">Add vehicle</h2><p>Each vehicle has its own fuel log.</p></div>
@@ -229,7 +231,7 @@
     </form>
   </dialog>
 
-  <dialog id="entry-dialog" aria-labelledby="entry-dialog-title">
+  <dialog id="entry-dialog" closedby="any" aria-labelledby="entry-dialog-title">
     <form id="entry-form">
       <header class="dialog-header">
         <div><h2 id="entry-dialog-title">Log fuel</h2><p id="entry-vehicle"></p></div>
@@ -262,7 +264,7 @@
     </form>
   </dialog>
 
-  <dialog id="import-dialog" aria-labelledby="import-dialog-title" aria-describedby="import-vehicle">
+  <dialog id="import-dialog" closedby="any" aria-labelledby="import-dialog-title" aria-describedby="import-vehicle">
     <form id="import-form">
       <header class="dialog-header">
         <div><h2 id="import-dialog-title">Import fill-ups from CSV</h2><p id="import-vehicle"></p></div>
@@ -292,7 +294,7 @@
     </form>
   </dialog>
 
-  <dialog id="detail-dialog" aria-labelledby="detail-title">
+  <dialog id="detail-dialog" aria-labelledby="detail-title" closedby="any">
     <header class="dialog-header">
       <div><h2 id="detail-title">Fill-up details</h2><p id="detail-subtitle"></p></div>
       <button class="icon-button" type="button" aria-label="Close" data-action="close"><svg class="icon"><use href="#i-close"/></svg></button>

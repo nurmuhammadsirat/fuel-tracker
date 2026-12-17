@@ -19,7 +19,6 @@ const fillUpRows = byId('fill-up-rows');
 const chartType = byId('chart-type');
 const chart = byId('fuel-chart');
 const svgNamespace = 'http://www.w3.org/2000/svg';
-const pageSize = 12;
 const defaultHistorySort = 'date:desc';
 const legacyDefaultVehicleKey = 'fuel-tracker.defaultVehicle';
 const fillUpFields = ['date', 'litres', 'paid', 'currency', 'distance', 'station', 'octane', 'gauge', 'discount', 'reason', 'notes'];
@@ -35,7 +34,6 @@ const shortMonthFormat = new Intl.DateTimeFormat('en-NZ', { month: 'short' });
 
 let state = { cars: [], entries: [] };
 let selectedCarId;
-let page = 1;
 let editingCarId;
 let carDraftId;
 let removeCarPhoto = false;
@@ -332,6 +330,14 @@ function sum(entries, field) {
   return entries.reduce((total, entry) => total + entry[field], 0);
 }
 
+function distanceMetrics(litres, distance, paid) {
+  return {
+    consumption: distance > 0 ? litres / distance * 100 : null,
+    economy: distance > 0 ? distance / litres : null,
+    tripCost: distance > 0 ? paid / distance * 100 : null
+  };
+}
+
 function summarize(entries) {
   const withDistance = entries.filter((entry) => entry.distance !== null);
   const distance = sum(withDistance, 'distance');
@@ -343,9 +349,7 @@ function summarize(entries) {
     distance, litres, paid, discount, gross: paid + discount, distanceCount: withDistance.length,
     price: litres ? paid / litres : null,
     grossPrice: litres ? (paid + discount) / litres : null,
-    consumption: distance ? litresWithDistance / distance * 100 : null,
-    economy: distance ? distance / litresWithDistance : null,
-    tripCost: distance ? sum(withDistance, 'paid') / distance * 100 : null
+    ...distanceMetrics(litresWithDistance, distance, sum(withDistance, 'paid'))
   };
 }
 
@@ -541,17 +545,12 @@ function drawChart() {
   }
 }
 
-function entryConsumption(entry) {
-  return entry.distance > 0 ? entry.litres / entry.distance * 100 : null;
-}
-
 function sortHistory(entries, column, direction) {
   if (column === 'date' && direction === 'desc') return entries;
-  const value = column === 'consumption' ? entryConsumption : (entry) => entry[column];
   const order = direction === 'asc' ? 1 : -1;
   return entries.slice().sort((a, b) => {
-    const left = value(a) ?? '';
-    const right = value(b) ?? '';
+    const left = a[column] ?? '';
+    const right = b[column] ?? '';
     if (left === '') return right === '' ? 0 : 1;
     if (right === '') return -1;
     return order * (typeof left === 'string' ? left.localeCompare(right, 'en-NZ') : left - right);
@@ -567,33 +566,38 @@ function renderHistory(car, entries, fullHistory) {
   const [column, direction] = (fullHistory ? historySort.value : defaultHistorySort).split(':');
   const table = byId('history-table');
   byId('history-scroll').hidden = !entries.length;
-  byId('history-detail-heading').hidden = fullHistory;
   table.querySelector('[aria-sort]')?.removeAttribute('aria-sort');
   table.querySelector('[data-sort-column="' + column + '"]').setAttribute('aria-sort',
     direction === 'asc' ? 'ascending' : 'descending');
   byId('history-empty').hidden = Boolean(entries.length);
-  const pageTotal = Math.max(1, Math.ceil(entries.length / pageSize));
-  page = Math.min(page, pageTotal);
-  byId('pagination').hidden = !fullHistory || pageTotal < 2;
-  byId('pagination').querySelector('[data-action="previous"]').disabled = page <= 1;
-  byId('pagination').querySelector('[data-action="next"]').disabled = page >= pageTotal;
-  byId('page-count').textContent = 'Page ' + page + ' of ' + pageTotal;
-  const from = fullHistory ? (page - 1) * pageSize : 0;
-  const visible = sortHistory(entries, column, direction).slice(from, from + (fullHistory ? pageSize : 5));
-  const rows = visible.map((entry) => {
+  const visibleEntries = fullHistory ? entries : entries.slice(0, 5);
+  const entriesWithMetrics = visibleEntries.map((entry) => ({
+    ...entry,
+    ...distanceMetrics(entry.litres, entry.distance, entry.paid)
+  }));
+  const rows = document.createDocumentFragment();
+  for (const entry of sortHistory(entriesWithMetrics, column, direction)) {
     const row = makeNode('tr');
     const date = makeNode('td');
     const dateText = formatDate(entry.date);
-    const paid = money(entry.paid, entry.currency) + (entry.currency !== car.currency ? ' ' + entry.currency : '');
-    const consumption = entryConsumption(entry);
+    const currencySuffix = entry.currency !== car.currency ? ' ' + entry.currency : '';
+    const paid = money(entry.paid, entry.currency) + currencySuffix;
     const button = makeNode('button', fullHistory ? 'history-date-button' : 'icon-button');
     button.type = 'button';
     button.setAttribute('aria-label', 'View fill-up on ' + dateText + ', ' + paid);
-    row.append(date, makeNode('td', 'station-column', entry.station || '—'),
-      makeNode('td', '', number(entry.litres, 3) + ' L'), makeNode('td', '', paid),
+    row.append(date);
+    if (!fullHistory) row.append(makeNode('td', 'station-column', entry.station || '—'));
+    row.append(
+      makeNode('td', '', number(entry.litres, 3) + ' L'),
+      makeNode('td', 'paid-cell', paid),
       makeNode('td', 'optional-column', entry.distance === null ? '—' : number(entry.distance, 1) + ' km'),
-      makeNode('td', 'optional-column', consumption === null ? '—' : number(consumption, 2)));
+      makeNode('td', 'optional-column calculated-cell', entry.consumption === null ? '—' : number(entry.consumption, 2))
+    );
     if (fullHistory) {
+      row.append(
+        makeNode('td', 'calculated-cell', entry.economy === null ? '—' : number(entry.economy, 2)),
+        makeNode('td', 'calculated-cell', entry.tripCost === null ? '—' : money(entry.tripCost, entry.currency) + currencySuffix)
+      );
       row.dataset.entryId = entry.id;
       button.textContent = dateText;
       date.append(button);
@@ -606,9 +610,9 @@ function renderHistory(car, entries, fullHistory) {
       detail.append(button);
       row.append(detail);
     }
-    return row;
-  });
-  fillUpRows.replaceChildren(...rows);
+    rows.append(row);
+  }
+  fillUpRows.replaceChildren(rows);
 }
 
 function viewFromLocation() {
@@ -643,7 +647,6 @@ function render() {
 
 function resetHistoryView() {
   historySort.value = defaultHistorySort;
-  page = 1;
   render();
 }
 
@@ -655,7 +658,6 @@ function selectVehicle(id) {
   } catch {
     // The selected vehicle is a preference for this browser.
   }
-  page = 1;
   render();
 }
 
@@ -839,7 +841,6 @@ entryForm.addEventListener('submit', (event) => {
     ? requestGarage('/api/fill-ups/' + entry.id, 'PUT', entry)
     : requestGarage('/api/vehicles/' + formCarId + '/fill-ups', 'POST', { entries: [entry] }),
   entryForm.querySelector('.form-error'), entryDialog, 'Could not save the fill-up. Check the server connection and try again.', () => {
-    page = 1;
     render();
     announce(isEdit ? 'Fill-up updated.' : 'Fill-up saved.');
   });
@@ -858,7 +859,6 @@ importForm.addEventListener('submit', (event) => {
     count = importDraft.length;
     return requestGarage('/api/vehicles/' + car.id + '/fill-ups', 'POST', { entries: importDraft });
   }, importForm.querySelector('.form-error'), importDialog, 'Could not save the CSV. Check the server connection and try again.', () => {
-    page = 1;
     render();
     announce('Imported ' + number(count) + (count === 1 ? ' fill-up.' : ' fill-ups.'));
   });
@@ -891,7 +891,6 @@ fillUpRows.addEventListener('click', (event) => {
 historySort.addEventListener('change', () => {
   const car = activeCar();
   if (!car) return;
-  page = 1;
   renderHistory(car, carEntries(car), true);
 });
 for (const filter of [periodFilter, currencyFilter, chartType]) {
@@ -913,9 +912,26 @@ window.addEventListener('pageshow', (event) => {
   if (event.persisted) resetHistoryView();
 });
 
-for (const dialog of [carDialog, entryDialog, importDialog, detailDialog]) {
+for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('cancel', (event) => {
     if (saving) event.preventDefault();
+  });
+
+  if ('closedBy' in dialog || dialog.getAttribute('closedby') !== 'any') continue;
+
+  const isBackdrop = (event) => {
+    if (event.target !== dialog) return false;
+    const { left, top, right, bottom } = dialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  };
+
+  let pressedBackdrop = false;
+  dialog.addEventListener('pointerdown', (event) => {
+    pressedBackdrop = isBackdrop(event);
+  });
+  dialog.addEventListener('click', (event) => {
+    if (pressedBackdrop && isBackdrop(event) && !saving) dialog.close();
+    pressedBackdrop = false;
   });
 }
 
@@ -955,14 +971,6 @@ document.addEventListener('click', (event) => {
       render();
       announce('Fill-up deleted.');
     });
-  }
-  if (action === 'previous' || action === 'next') {
-    page += action === 'next' ? 1 : -1;
-    renderHistory(activeCar(), carEntries(activeCar()), true);
-    if (button.disabled) {
-      const opposite = action === 'next' ? 'previous' : 'next';
-      byId('pagination').querySelector('[data-action="' + opposite + '"]').focus();
-    }
   }
 });
 
