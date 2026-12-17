@@ -11,6 +11,7 @@ const entryDialog = byId('entry-dialog');
 const importDialog = byId('import-dialog');
 const detailDialog = byId('detail-dialog');
 const periodFilter = byId('period-filter');
+const standardPeriods = [...periodFilter.options];
 const currencyFilter = byId('currency-filter');
 const vehicleSelect = byId('vehicle-select');
 const defaultVehicleToggle = byId('default-vehicle');
@@ -384,6 +385,14 @@ function renderVehicle(car, entries) {
   byId('last-fill').textContent = entries.length ? 'Last fill-up ' + formatDate(entries[0].date) : 'No fill-ups yet';
 }
 
+function updatePeriodOptions(entries) {
+  const selectedPeriod = periodFilter.value;
+  const years = [...new Set(entries.map((entry) => entry.date.slice(0, 4)))].sort().reverse();
+  periodFilter.replaceChildren(...standardPeriods, ...years.map((year) => new Option(year, year)));
+  periodFilter.value = selectedPeriod;
+  if (periodFilter.selectedIndex === -1) periodFilter.value = '30';
+}
+
 function renderAnalytics(car, entries) {
   const currencies = [...new Set(entries.map((entry) => entry.currency))].sort();
   const previous = currencyFilter.value;
@@ -392,19 +401,21 @@ function renderAnalytics(car, entries) {
   currencyFilter.value = currency;
   currencyFilter.hidden = currencies.length < 2;
 
+  const period = periodFilter.value;
   let start = '';
-  if (periodFilter.value !== 'all') {
+  let end = '';
+  if (period === '30' || period === '90') {
     const date = new Date();
-    if (periodFilter.value === '365') {
-      const month = date.getMonth();
-      date.setFullYear(date.getFullYear() - 1);
-      if (date.getMonth() !== month) date.setDate(0);
-    } else {
-      date.setDate(date.getDate() - Number(periodFilter.value) + 1);
-    }
+    end = dateString(date);
+    date.setDate(date.getDate() - Number(period) + 1);
     start = dateString(date);
+  } else if (period !== 'all') {
+    start = period + '-01-01';
+    end = period + '-12-31';
   }
-  const filtered = entries.filter((entry) => entry.currency === currency && entry.date >= start);
+  const filtered = entries.filter((entry) =>
+    entry.currency === currency && (period === 'all' || (entry.date >= start && entry.date <= end))
+  );
   const totals = summarize(filtered);
   setMetric('total-paid', money(totals.paid, currency));
   setMetric('total-fuel', number(totals.litres, 3), 'L');
@@ -545,12 +556,38 @@ function drawChart() {
   }
 }
 
+function historyTotalsByDate(entries) {
+  const totalsByDate = new Map();
+  const paidByCurrency = new Map();
+  let totalLitres = 0;
+  let totalDistance = null;
+
+  // History supplies entries newest first. Include the whole date before saving its totals.
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    paidByCurrency.set(entry.currency, (paidByCurrency.get(entry.currency) ?? 0) + entry.paid);
+    totalLitres += entry.litres;
+    if (entry.distance !== null) totalDistance = (totalDistance ?? 0) + entry.distance;
+    if (entries[index - 1]?.date === entry.date) continue;
+
+    const { consumption, economy } = distanceMetrics(totalLitres, totalDistance, 0);
+    totalsByDate.set(entry.date, {
+      totalPaidByCurrency: [...paidByCurrency].sort(([a], [b]) => a.localeCompare(b)),
+      totalLitres, totalDistance, totalConsumption: consumption, totalEconomy: economy
+    });
+  }
+
+  return totalsByDate;
+}
+
 function sortHistory(entries, column, direction) {
-  if (column === 'date' && direction === 'desc') return entries;
+  // Each currency's running payment total is nondecreasing in date order.
+  const sortColumn = column === 'totalPaid' ? 'date' : column;
+  if (sortColumn === 'date' && direction === 'desc') return entries;
   const order = direction === 'asc' ? 1 : -1;
   return entries.slice().sort((a, b) => {
-    const left = a[column] ?? '';
-    const right = b[column] ?? '';
+    const left = a[sortColumn] ?? '';
+    const right = b[sortColumn] ?? '';
     if (left === '') return right === '' ? 0 : 1;
     if (right === '') return -1;
     return order * (typeof left === 'string' ? left.localeCompare(right, 'en-NZ') : left - right);
@@ -571,9 +608,12 @@ function renderHistory(car, entries, fullHistory) {
     direction === 'asc' ? 'ascending' : 'descending');
   byId('history-empty').hidden = Boolean(entries.length);
   const visibleEntries = fullHistory ? entries : entries.slice(0, 5);
+  const totalsByDate = fullHistory ? historyTotalsByDate(entries) : null;
+  const multipleCurrencies = fullHistory && new Set(entries.map((entry) => entry.currency)).size > 1;
   const entriesWithMetrics = visibleEntries.map((entry) => ({
     ...entry,
-    ...distanceMetrics(entry.litres, entry.distance, entry.paid)
+    ...distanceMetrics(entry.litres, entry.distance, entry.paid),
+    ...totalsByDate?.get(entry.date)
   }));
   const rows = document.createDocumentFragment();
   for (const entry of sortHistory(entriesWithMetrics, column, direction)) {
@@ -594,9 +634,19 @@ function renderHistory(car, entries, fullHistory) {
       makeNode('td', 'optional-column calculated-cell', entry.consumption === null ? '—' : number(entry.consumption, 2))
     );
     if (fullHistory) {
+      const totalPaid = makeNode('td', 'calculated-cell totals-start');
+      for (const [currency, amount] of entry.totalPaidByCurrency) {
+        const suffix = multipleCurrencies || currency !== car.currency ? ' ' + currency : '';
+        totalPaid.append(makeNode('div', '', money(amount, currency) + suffix));
+      }
       row.append(
         makeNode('td', 'calculated-cell', entry.economy === null ? '—' : number(entry.economy, 2)),
-        makeNode('td', 'calculated-cell', entry.tripCost === null ? '—' : money(entry.tripCost, entry.currency) + currencySuffix)
+        makeNode('td', 'calculated-cell', entry.tripCost === null ? '—' : money(entry.tripCost, entry.currency) + currencySuffix),
+        totalPaid,
+        makeNode('td', 'calculated-cell', number(entry.totalLitres, 3) + ' L'),
+        makeNode('td', 'calculated-cell', entry.totalDistance === null ? '—' : number(entry.totalDistance, 1) + ' km'),
+        makeNode('td', 'calculated-cell', entry.totalConsumption === null ? '—' : number(entry.totalConsumption, 2)),
+        makeNode('td', 'calculated-cell', entry.totalEconomy === null ? '—' : number(entry.totalEconomy, 2))
       );
       row.dataset.entryId = entry.id;
       button.textContent = dateText;
@@ -641,7 +691,10 @@ function render() {
   if (!car) return;
   const entries = carEntries(car);
   renderVehicle(car, entries);
-  if (!fullHistory) renderAnalytics(car, entries);
+  if (!fullHistory) {
+    updatePeriodOptions(entries);
+    renderAnalytics(car, entries);
+  }
   renderHistory(car, entries, fullHistory);
 }
 

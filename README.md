@@ -49,7 +49,7 @@ Tap **Fuel Tracker** on your Home Screen to open the app in its own window. Your
 - **Garage** — Add a vehicle, set its default currency, and optionally enter its year and engine or trim. Add a photo to use as the dashboard header. Mark a vehicle as the default to select it automatically on any device using the same garage. Each vehicle has its own fuel log.
 - **Fill-ups** — Choose **Log fuel** to record the date, fuel in litres, and amount paid after discounts. Add trip distance, petrol station, octane, fuel gauge level, discount, and notes. Open a fill-up to edit or delete it.
 - **Dashboard** — See fuel spending, volume, distance, average consumption, and cost per 100 km. View monthly fuel price or consumption trends and filter by time period and currency.
-- **Fuel history** — Browse and sort each vehicle’s fill-ups. Light gray cells show calculated mileage and fuel cost per 100 km. Open a row for the station and other fill-up details. Each visit starts with the newest dates first.
+- **Fuel history** — Browse and sort each vehicle’s fill-ups. Light gray cells show calculated values, including running totals through each fill-up date. Running payments are totalled by currency. Open a row for the station and other fill-up details. Each visit starts with the newest dates first.
 - **CSV import** — Add multiple fill-ups to the selected vehicle in one upload. On mobile, open **Fuel history** to use **Import CSV**.
 
 ## CSV import format

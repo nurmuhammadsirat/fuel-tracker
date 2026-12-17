@@ -136,7 +136,9 @@ select:hover { border-color: #9eafa1; }
 .text-action .icon { width: 16px; height: 16px; }
 .history-scroll { overflow-x: auto; }
 .history-scroll:focus-visible { outline-offset: -2px; }
-[data-page="history"] .history-table { min-width: 700px; }
+[data-page="history"] .history-table { min-width: 1100px; }
+[data-page="history"] .history-table :is(th, td):first-child { width: 112px; }
+.history-table .totals-start { border-left: 1px solid var(--line); }
 [data-page="history"] .history-table .recent-column,
 [data-page="overview"] .history-table .full-history-column { display: none; }
 .history-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }

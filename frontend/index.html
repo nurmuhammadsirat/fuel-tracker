@@ -97,9 +97,8 @@
             <label for="period-filter" class="sr-only">Time period</label>
             <select id="period-filter">
               <option value="all">All time</option>
-              <option value="30">Last 30 days</option>
+              <option value="30" selected>Last 30 days</option>
               <option value="90">Last 90 days</option>
-              <option value="365">Last 12 months</option>
             </select>
           </div>
         </div>
@@ -175,6 +174,16 @@
           <option value="economy:desc">km/L · High to low</option>
           <option value="tripCost:asc">Cost per 100 km · Low to high</option>
           <option value="tripCost:desc">Cost per 100 km · High to low</option>
+          <option value="totalPaid:asc">Total paid · Low to high</option>
+          <option value="totalPaid:desc">Total paid · High to low</option>
+          <option value="totalLitres:asc">Total fuel · Low to high</option>
+          <option value="totalLitres:desc">Total fuel · High to low</option>
+          <option value="totalDistance:asc">Total km · Low to high</option>
+          <option value="totalDistance:desc">Total km · High to low</option>
+          <option value="totalConsumption:asc">Total L/100 km · Low to high</option>
+          <option value="totalConsumption:desc">Total L/100 km · High to low</option>
+          <option value="totalEconomy:asc">Total km/L · Low to high</option>
+          <option value="totalEconomy:desc">Total km/L · High to low</option>
         </select>
       </div>
       <div class="history-scroll" id="history-scroll" role="region" aria-label="Fuel entries" tabindex="0" hidden>
@@ -192,6 +201,11 @@
               </th>
               <th scope="col" data-sort-column="economy" class="full-history-column">Mileage (km/L)</th>
               <th scope="col" data-sort-column="tripCost" class="full-history-column">Cost ($/100 km)</th>
+              <th scope="col" data-sort-column="totalPaid" class="full-history-column totals-start">Total paid to date</th>
+              <th scope="col" data-sort-column="totalLitres" class="full-history-column">Total fuel to date</th>
+              <th scope="col" data-sort-column="totalDistance" class="full-history-column">Total km to date</th>
+              <th scope="col" data-sort-column="totalConsumption" class="full-history-column">Total mileage (L/100 km) to date</th>
+              <th scope="col" data-sort-column="totalEconomy" class="full-history-column">Total mileage (km/L) to date</th>
               <th scope="col" class="recent-column history-detail-column"><span class="sr-only">Details</span></th>
             </tr>
           </thead>
