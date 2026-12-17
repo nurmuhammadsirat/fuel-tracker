@@ -24,6 +24,11 @@ function openStore(filename) {
       photo_version INTEGER NOT NULL DEFAULT 0
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS garage_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      default_vehicle_id TEXT REFERENCES vehicles (id) ON DELETE SET NULL
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS fill_ups (
       id TEXT PRIMARY KEY,
       car_id TEXT NOT NULL REFERENCES vehicles (id),
@@ -45,6 +50,13 @@ function openStore(filename) {
 
   const getRevision = db.prepare('SELECT revision FROM garage_revision WHERE id = 1');
   const bumpRevision = db.prepare('UPDATE garage_revision SET revision = revision + 1 WHERE id = 1');
+  const getDefaultVehicle = db.prepare('SELECT default_vehicle_id AS id FROM garage_settings WHERE id = 1');
+  const saveDefaultVehicle = db.prepare(`
+    INSERT INTO garage_settings (id, default_vehicle_id) VALUES (1, ?)
+    ON CONFLICT (id) DO UPDATE SET default_vehicle_id = excluded.default_vehicle_id
+    WHERE ? AND garage_settings.default_vehicle_id IS NOT excluded.default_vehicle_id
+  `);
+  const clearDefaultVehicle = db.prepare('UPDATE garage_settings SET default_vehicle_id = NULL WHERE id = 1 AND default_vehicle_id = ?');
   const listVehicles = db.prepare(`
     SELECT id, name, year, trim, currency, photo IS NOT NULL AS hasPhoto, photo_version AS photoVersion
     FROM vehicles ORDER BY rowid
@@ -92,7 +104,7 @@ function openStore(filename) {
       if (hasPhoto) car.photo = '/api/vehicles/' + car.id + '/photo?v=' + photoVersion;
       return car;
     });
-    return { version: version(), cars, entries: listFillUps.all() };
+    return { version: version(), defaultVehicleId: getDefaultVehicle.get()?.id ?? null, cars, entries: listFillUps.all() };
   }
 
   function write(change) {
@@ -110,6 +122,16 @@ function openStore(filename) {
     version,
     garage,
     photo: (id) => getPhoto.get(id)?.photo,
+    setDefaultVehicle(id, { onlyIfUnconfigured = false } = {}) {
+      write(() => {
+        if (!findVehicle.get(id)) throw new RequestError('This vehicle is no longer in your garage.', 404);
+        return saveDefaultVehicle.run(id, Number(!onlyIfUnconfigured)).changes;
+      });
+    },
+    clearDefaultVehicle(id) {
+      // Keep the settings row so a legacy browser cannot restore a cleared default.
+      write(() => clearDefaultVehicle.run(id).changes);
+    },
     addVehicle(id, vehicle) {
       write(() => insertVehicle.run({ ...vehicle, id, photo: vehicle.photo ?? null }).changes);
     },

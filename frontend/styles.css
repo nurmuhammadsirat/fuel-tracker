@@ -50,7 +50,10 @@ button:disabled { cursor: default; opacity: .55; }
 .navigation a[aria-current] { color: var(--forest); background: var(--mint); font-weight: 720; }
 .navigation .icon { width: 18px; height: 18px; }
 .garage { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; }
-.garage label { grid-column: 1 / -1; padding-left: 8px; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.3; letter-spacing: .11em; text-transform: uppercase; }
+.garage-heading { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding-left: 8px; }
+.garage-heading > label[for] { color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.3; letter-spacing: .11em; text-transform: uppercase; }
+.garage-default { display: flex; align-items: center; gap: 5px; min-height: 32px; padding-inline: 4px; color: var(--forest); font-size: 12px; font-weight: 650; cursor: pointer; }
+.garage-default input { width: 15px; height: 15px; margin: 0; accent-color: var(--forest); cursor: pointer; }
 .garage select { width: 100%; min-height: 44px; text-overflow: ellipsis; }
 .add-car { display: grid; place-items: center; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--mint); color: var(--forest); }
 .add-car:hover:not(:disabled) { background: #dcebdc; }
@@ -200,6 +203,7 @@ dialog::backdrop { background: #12261cb0; }
   .brand { padding: 0; }
   .navigation { display: flex; gap: 6px; }
   .garage select { font-size: 16px; }
+  .garage-default { min-height: 44px; }
   .sidebar-footer { display: none; }
   main { margin-left: 0; padding: 22px 18px 32px; }
   [data-page="overview"] .page-heading { flex-wrap: nowrap; }

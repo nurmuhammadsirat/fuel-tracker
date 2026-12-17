@@ -33,6 +33,20 @@ api.get('/garage', (req, res) => {
   res.json(store.garage());
 });
 
+api.route('/garage/default-vehicle/:id')
+  .put((req, res) => {
+    store.setDefaultVehicle(recordId(req.params.id));
+    res.json(store.garage());
+  })
+  .delete((req, res) => {
+    store.clearDefaultVehicle(recordId(req.params.id));
+    res.json(store.garage());
+  })
+  .post((req, res) => {
+    store.setDefaultVehicle(recordId(req.params.id), { onlyIfUnconfigured: true });
+    res.json(store.garage());
+  });
+
 api.post('/vehicles', (req, res) => {
   const data = vehicle(req.body);
   store.addVehicle(recordId(req.body.id), data);

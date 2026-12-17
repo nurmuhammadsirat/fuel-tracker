@@ -4,7 +4,7 @@ Fuel Tracker is a browser-based fuel log for one or more vehicles. Use it to tra
 
 ## DISCLAIMER
 
-**THIS IS ENTIRELY VIBE-CODED FOR PERSONAL USE AND IS NOT PRODUCTION-READY.**
+**THIS IS ENTIRELY VIBE-CODED FOR PERSONAL USE. CODE IS HORRIBLE. DO NOT LOOK.**
 
 ## Run with Docker
 
@@ -38,7 +38,7 @@ Fuel Tracker provides one shared garage without a sign-in screen. Run it on a tr
 
 ## Features
 
-- **Garage** — Add a vehicle, set its default currency, and optionally enter its year and engine or trim. Add a photo to use as the dashboard header. Each vehicle has its own fuel log.
+- **Garage** — Add a vehicle, set its default currency, and optionally enter its year and engine or trim. Add a photo to use as the dashboard header. Mark a vehicle as the default to select it automatically on any device using the same garage. Each vehicle has its own fuel log.
 - **Fill-ups** — Choose **Log fuel** to record the date, fuel in litres, and amount paid after discounts. Add trip distance, petrol station, octane, fuel gauge level, discount, and notes. Open a fill-up to edit or delete it.
 - **Dashboard** — See fuel spending, volume, distance, average consumption, and cost per 100 km. View monthly fuel price or consumption trends and filter by time period and currency.
 - **Fuel history** — Browse each vehicle's fill-ups and sort Date, Station, Fuel, Paid, Distance, or L/100 km in either direction. Each visit starts with the newest dates first.

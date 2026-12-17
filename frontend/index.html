@@ -34,7 +34,13 @@
       <span>Fuel Tracker</span>
     </a>
     <div class="garage">
-      <label for="vehicle-select">Your garage</label>
+      <div class="garage-heading">
+        <label for="vehicle-select">Your garage</label>
+        <label class="garage-default" id="garage-default" title="Open this vehicle first on devices using this garage" hidden>
+          <input type="checkbox" id="default-vehicle">
+          <span>Default<span class="sr-only"> vehicle</span></span>
+        </label>
+      </div>
       <select id="vehicle-select" disabled></select>
       <button class="add-car" type="button" aria-label="Add vehicle" title="Add vehicle" data-action="add-car" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
     </div>

@@ -13,12 +13,14 @@ const detailDialog = byId('detail-dialog');
 const periodFilter = byId('period-filter');
 const currencyFilter = byId('currency-filter');
 const vehicleSelect = byId('vehicle-select');
+const defaultVehicleToggle = byId('default-vehicle');
 const historySort = byId('history-sort');
 const chartType = byId('chart-type');
 const chart = byId('fuel-chart');
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const pageSize = 12;
 const defaultHistorySort = 'date:desc';
+const legacyDefaultVehicleKey = 'fuel-tracker.defaultVehicle';
 const fillUpFields = ['date', 'litres', 'paid', 'currency', 'distance', 'station', 'octane', 'gauge', 'discount', 'reason', 'notes'];
 const currencyCodes = [
   ...new Set(['NZD', 'AUD', 'USD', 'GBP', 'EUR', 'CAD', 'JPY', 'SGD', 'ZAR',
@@ -270,16 +272,40 @@ async function requestGarage(path, method = 'GET', data) {
   return response.json();
 }
 
+async function migrateDefaultVehicle(garage) {
+  let id;
+  try {
+    id = localStorage.getItem(legacyDefaultVehicleKey);
+  } catch {
+    return garage;
+  }
+  if (!id) return garage;
+
+  if (!garage.defaultVehicleId && garage.cars.some((car) => car.id === id)) {
+    garage = await requestGarage('/api/garage/default-vehicle/' + id, 'POST');
+  }
+  try {
+    localStorage.removeItem(legacyDefaultVehicleKey);
+  } catch {
+    // The server already has the garage preference.
+  }
+  return garage;
+}
+
 async function refreshGarage() {
   if (saving || refreshing) return;
   refreshing = true;
   const sequence = saveSequence;
   try {
-    const garage = await requestGarage('/api/garage');
+    let garage = await requestGarage('/api/garage');
+    if (garage && !state.version) garage = await migrateDefaultVehicle(garage);
     // An earlier read must not replace the snapshot returned by a save.
     if (sequence !== saveSequence) return;
     showError(byId('storage-error'));
     if (garage) {
+      if (!state.version && garage.defaultVehicleId) {
+        selectedCarId = garage.defaultVehicleId;
+      }
       state = garage;
       render();
     }
@@ -329,6 +355,8 @@ function setMetric(id, value, unit) {
 }
 
 function renderGarage(car) {
+  byId('garage-default').hidden = !car;
+  defaultVehicleToggle.checked = Boolean(car && car.id === state.defaultVehicleId);
   vehicleSelect.disabled = !car;
   if (!car) {
     vehicleSelect.replaceChildren(new Option('No vehicles yet', ''));
@@ -336,7 +364,7 @@ function renderGarage(car) {
   }
   vehicleSelect.replaceChildren(...state.cars.map((vehicle) => {
     const label = [vehicle.name, vehicle.year, vehicle.trim].filter(Boolean).join(' · ');
-    return new Option(label, vehicle.id);
+    return new Option(vehicle.id === state.defaultVehicleId ? label + ' (default)' : label, vehicle.id);
   }));
   vehicleSelect.value = car.id;
 }
@@ -711,21 +739,28 @@ function showEntry(entry) {
   detailDialog.showModal();
 }
 
-async function saveChange(save, errorTarget, dialog, errorMessage, onSuccess) {
-  if (saving) return;
+async function saveGarage(save) {
   saving = true;
   saveSequence += 1;
+  try {
+    state = await save();
+    showError(byId('storage-error'));
+  } finally {
+    saving = false;
+  }
+}
+
+async function saveChange(save, errorTarget, dialog, errorMessage, onSuccess) {
+  if (saving) return;
   const controls = [...dialog.querySelectorAll('button, input[type="file"]:enabled')];
   controls.forEach((control) => { control.disabled = true; });
   showError(errorTarget);
   try {
-    state = await save();
-    showError(byId('storage-error'));
+    await saveGarage(save);
   } catch (error) {
     showError(errorTarget, error instanceof FormError ? error.message : errorMessage);
     return;
   } finally {
-    saving = false;
     controls.forEach((control) => { control.disabled = false; });
   }
   dialog.close();
@@ -817,6 +852,25 @@ importForm.addEventListener('submit', (event) => {
 });
 
 vehicleSelect.addEventListener('change', () => selectVehicle(vehicleSelect.value));
+defaultVehicleToggle.addEventListener('change', async () => {
+  const car = activeCar();
+  if (!car || saving) {
+    renderGarage(car);
+    return;
+  }
+  const makeDefault = defaultVehicleToggle.checked;
+  defaultVehicleToggle.disabled = true;
+  try {
+    await saveGarage(() => requestGarage('/api/garage/default-vehicle/' + car.id, makeDefault ? 'PUT' : 'DELETE'));
+    render();
+    announce(makeDefault ? 'Default vehicle set.' : 'Default vehicle cleared.');
+  } catch (error) {
+    renderGarage(activeCar());
+    announce(error instanceof FormError ? error.message : 'Could not update the default vehicle. Try again.');
+  } finally {
+    defaultVehicleToggle.disabled = false;
+  }
+});
 historySort.addEventListener('change', () => {
   const car = activeCar();
   if (!car) return;
