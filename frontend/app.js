@@ -19,8 +19,6 @@ const chart = byId('fuel-chart');
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const pageSize = 12;
 const defaultHistorySort = 'date:desc';
-// Keep the original IndexedDB name so existing garages still load.
-const databaseName = 'carlog';
 const fillUpFields = ['date', 'litres', 'paid', 'currency', 'distance', 'station', 'octane', 'gauge', 'discount', 'reason', 'notes'];
 const currencyCodes = [
   ...new Set(['NZD', 'AUD', 'USD', 'GBP', 'EUR', 'CAD', 'JPY', 'SGD', 'ZAR',
@@ -33,17 +31,20 @@ const monthFormat = new Intl.DateTimeFormat('en-NZ', { month: 'short', year: 'nu
 const shortMonthFormat = new Intl.DateTimeFormat('en-NZ', { month: 'short' });
 
 let state = { cars: [], entries: [] };
-let database;
-let channel;
 let selectedCarId;
 let page = 1;
 let editingCarId;
+let carDraftId;
 let removeCarPhoto = false;
 let formCarId;
 let editingEntryId;
+let entryDraftId;
 let importCar;
+let importDraft;
 let viewedEntryId;
 let saving = false;
+let refreshing = false;
+let saveSequence = 0;
 let chartPoints = [];
 let toastTimeout;
 
@@ -126,7 +127,12 @@ async function prepareCarPhoto(file) {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const photo = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.87));
     if (!photo) throw new Error('Photo encoding failed');
-    return photo;
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(photo);
+    });
   } catch {
     throw new FormError('Could not use this photo. Try a JPEG, PNG, or WebP image.');
   } finally {
@@ -136,10 +142,11 @@ async function prepareCarPhoto(file) {
 
 function displayPhoto(image, photo) {
   const previousUrl = image.getAttribute('src');
-  if (photo) image.src = URL.createObjectURL(photo);
-  else image.removeAttribute('src');
-  image.hidden = !photo;
-  if (previousUrl) URL.revokeObjectURL(previousUrl);
+  const url = photo instanceof Blob ? URL.createObjectURL(photo) : photo;
+  if (url && url !== previousUrl) image.src = url;
+  if (!url) image.removeAttribute('src');
+  image.hidden = !url;
+  if (previousUrl?.startsWith('blob:')) URL.revokeObjectURL(previousUrl);
 }
 
 function showCarPhotoPreview(photo) {
@@ -196,7 +203,6 @@ function csvEntries(contents, car) {
 
   const entries = [];
   const today = dateString();
-  const createdAt = Date.now();
   for (const { line, values } of rows) {
     const invalid = (message) => { throw new FormError('Line ' + line + ' ' + message); };
     if (values.length !== columns.length) invalid('must have ' + columns.length + ' columns.');
@@ -230,7 +236,7 @@ function csvEntries(contents, car) {
       const limit = fields[name].maxLength;
       if (entry[name].length > limit) invalid('needs ' + name + ' to be ' + limit + ' characters or fewer.');
     }
-    entries.push({ id: makeId(), carId: car.id, createdAt, ...entry });
+    entries.push({ id: makeId(), ...entry });
   }
   if (!entries.length) throw new FormError('The CSV needs at least one fill-up below the header.');
   return entries;
@@ -247,54 +253,43 @@ async function readCsvFile(file) {
   }
 }
 
-function openDatabase() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('garage');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('Database update blocked by another tab.'));
+async function requestGarage(path, method = 'GET', data) {
+  const headers = {};
+  if (data !== undefined) headers['Content-Type'] = 'application/json';
+  if (method === 'GET' && state.version) headers['If-None-Match'] = '"' + state.version + '"';
+  const response = await fetch(path, {
+    method, headers, body: JSON.stringify(data), cache: 'no-store',
+    signal: AbortSignal.timeout(30000)
   });
+  if (response.status === 304) return null;
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null);
+    if (problem?.error) throw new FormError(problem.error);
+    throw new Error('Server request failed with status ' + response.status);
+  }
+  return response.json();
 }
 
-function readGarageValue(key) {
-  return new Promise((resolve, reject) => {
-    const request = database.transaction('garage').objectStore('garage').get(key);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function readGarage() {
-  return (await readGarageValue('data')) ?? { cars: [], entries: [] };
-}
-
-function updateGarage(change) {
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction('garage', 'readwrite');
-    const store = transaction.objectStore('garage');
-    const request = store.get('data');
-    let next;
-    let error;
-    request.onsuccess = () => {
-      next = request.result ?? { cars: [], entries: [] };
-      try {
-        change(next);
-        store.put(next, 'data');
-      } catch (problem) {
-        error = problem;
-        transaction.abort();
-      }
-    };
-    transaction.oncomplete = () => resolve(next);
-    transaction.onabort = () => reject(error ?? transaction.error);
-  });
-}
-
-function showStorageError() {
-  const error = byId('storage-error');
-  error.textContent = 'Browser storage is unavailable. Check that this site can save data, then reload.';
-  error.hidden = false;
+async function refreshGarage() {
+  if (saving || refreshing) return;
+  refreshing = true;
+  const sequence = saveSequence;
+  try {
+    const garage = await requestGarage('/api/garage');
+    // An earlier read must not replace the snapshot returned by a save.
+    if (sequence !== saveSequence) return;
+    showError(byId('storage-error'));
+    if (garage) {
+      state = garage;
+      render();
+    }
+  } catch {
+    if (sequence === saveSequence) {
+      showError(byId('storage-error'), 'Could not reach the Fuel Tracker server. Retrying automatically.');
+    }
+  } finally {
+    refreshing = false;
+  }
 }
 
 function activeCar() {
@@ -590,7 +585,10 @@ function render() {
   });
   byId('page-title').textContent = fullHistory ? 'Fuel history' : 'Fuel dashboard';
   document.title = 'Fuel Tracker — ' + byId('page-title').textContent;
-  byId('garage-empty').hidden = Boolean(car) || !database;
+  byId('garage-empty').hidden = Boolean(car) || !state.version;
+  document.querySelectorAll('[data-action="add-car"]').forEach((button) => {
+    button.disabled = !state.version;
+  });
   byId('fill-up-actions').hidden = !car;
   byId('dashboard').hidden = !car || fullHistory;
   byId('history').hidden = !car;
@@ -612,11 +610,9 @@ function selectVehicle(id) {
   if (selectedCarId !== id) currencyFilter.value = '';
   selectedCarId = id;
   try {
-    const transaction = database.transaction('garage', 'readwrite');
-    transaction.onabort = showStorageError;
-    transaction.objectStore('garage').put(id, 'selectedVehicle');
+    localStorage.setItem('fuel-tracker.selectedVehicle', id);
   } catch {
-    showStorageError();
+    // The selected vehicle is a preference for this browser.
   }
   page = 1;
   render();
@@ -635,9 +631,10 @@ function announce(message) {
 }
 
 function openCarForm(car) {
-  if (!database) return;
+  if (!state.version) return;
   carForm.reset();
   editingCarId = car?.id;
+  carDraftId = editingCarId ?? makeId();
   removeCarPhoto = false;
   showCarPhotoPreview(car?.photo);
   byId('car-dialog-title').textContent = car ? 'Edit vehicle' : 'Add vehicle';
@@ -651,10 +648,11 @@ function openCarForm(car) {
 
 function openEntryForm(entry) {
   const car = entry ? state.cars.find((vehicle) => vehicle.id === entry.carId) : activeCar();
-  if (!database || !car) return;
+  if (!state.version || !car) return;
   entryForm.reset();
   formCarId = car.id;
   editingEntryId = entry?.id;
+  entryDraftId = editingEntryId ?? makeId();
   byId('entry-dialog-title').textContent = entry ? 'Edit fill-up' : 'Log fuel';
   byId('entry-vehicle').textContent = car.name;
   const fields = entryForm.elements;
@@ -674,9 +672,10 @@ function openEntryForm(entry) {
 }
 
 function openImportForm(car) {
-  if (!database || !car) return;
+  if (!state.version || !car) return;
   importForm.reset();
   importCar = car;
+  importDraft = undefined;
   byId('import-vehicle').textContent = [car.name, car.year, car.trim].filter(Boolean).join(' · ');
   showError(importForm.querySelector('.form-error'));
   importDialog.showModal();
@@ -715,11 +714,13 @@ function showEntry(entry) {
 async function saveChange(save, errorTarget, dialog, errorMessage, onSuccess) {
   if (saving) return;
   saving = true;
+  saveSequence += 1;
   const controls = [...dialog.querySelectorAll('button, input[type="file"]:enabled')];
   controls.forEach((control) => { control.disabled = true; });
   showError(errorTarget);
   try {
     state = await save();
+    showError(byId('storage-error'));
   } catch (error) {
     showError(errorTarget, error instanceof FormError ? error.message : errorMessage);
     return;
@@ -727,7 +728,6 @@ async function saveChange(save, errorTarget, dialog, errorMessage, onSuccess) {
     saving = false;
     controls.forEach((control) => { control.disabled = false; });
   }
-  channel?.postMessage('changed');
   dialog.close();
   onSuccess();
 }
@@ -769,21 +769,14 @@ carForm.addEventListener('submit', (event) => {
   const isEdit = Boolean(editingCarId);
   const photoFile = carPhotoInput.files[0];
   const removePhoto = removeCarPhoto;
-  const car = { id: editingCarId ?? makeId(), name, year: data.get('year'), trim: data.get('trim').trim(), currency: data.get('currency') };
+  const car = { id: carDraftId, name, year: data.get('year'), trim: data.get('trim').trim(), currency: data.get('currency') };
   saveChange(async () => {
     if (photoFile) car.photo = await prepareCarPhoto(photoFile);
-    return updateGarage((garage) => {
-      if (!isEdit) {
-        garage.cars.push(car);
-        return;
-      }
-      const index = garage.cars.findIndex((item) => item.id === car.id);
-      if (index === -1) throw new FormError('This vehicle is no longer in your garage.');
-      const updated = { ...garage.cars[index], ...car };
-      if (removePhoto) delete updated.photo;
-      garage.cars[index] = updated;
-    });
-  }, carForm.querySelector('.form-error'), carDialog, 'Could not save the vehicle. Check your browser storage and try again.', () => {
+    else if (removePhoto) car.photo = null;
+    return isEdit
+      ? requestGarage('/api/vehicles/' + car.id, 'PATCH', car)
+      : requestGarage('/api/vehicles', 'POST', car);
+  }, carForm.querySelector('.form-error'), carDialog, 'Could not save the vehicle. Check the server connection and try again.', () => {
     selectVehicle(car.id);
     announce(isEdit ? 'Vehicle updated.' : 'Vehicle added.');
   });
@@ -793,25 +786,18 @@ entryForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const data = new FormData(entryForm);
   const isEdit = Boolean(editingEntryId);
-  const entry = {
-    id: editingEntryId ?? makeId(), carId: formCarId, createdAt: Date.now(),
-    ...fillUpValues((name) => data.get(name))
-  };
-  saveChange(() => updateGarage((garage) => {
-    if (!isEdit) {
-      garage.entries.push(entry);
-      return;
-    }
-    const index = garage.entries.findIndex((item) => item.id === entry.id);
-    if (index === -1) throw new FormError('This fill-up was already deleted in another tab.');
-    entry.createdAt = garage.entries[index].createdAt;
-    garage.entries[index] = entry;
-  }), entryForm.querySelector('.form-error'), entryDialog, 'Could not save the fill-up. Check your browser storage and try again.', () => {
+  const entry = { id: entryDraftId, ...fillUpValues((name) => data.get(name)) };
+  saveChange(() => isEdit
+    ? requestGarage('/api/fill-ups/' + entry.id, 'PUT', entry)
+    : requestGarage('/api/vehicles/' + formCarId + '/fill-ups', 'POST', { entries: [entry] }),
+  entryForm.querySelector('.form-error'), entryDialog, 'Could not save the fill-up. Check the server connection and try again.', () => {
     page = 1;
     render();
     announce(isEdit ? 'Fill-up updated.' : 'Fill-up saved.');
   });
 });
+
+importForm.elements.file.addEventListener('change', () => { importDraft = undefined; });
 
 importForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -819,15 +805,11 @@ importForm.addEventListener('submit', (event) => {
   const car = importCar;
   let count;
   saveChange(async () => {
-    const entries = csvEntries(await readCsvFile(file), car);
-    count = entries.length;
-    return updateGarage((garage) => {
-      if (!garage.cars.some((vehicle) => vehicle.id === car.id)) {
-        throw new FormError('This vehicle is no longer in your garage.');
-      }
-      garage.entries = garage.entries.concat(entries);
-    });
-  }, importForm.querySelector('.form-error'), importDialog, 'Could not save the CSV. Check your browser storage and try again.', () => {
+    // Keep the entry IDs when retrying a request whose response was lost.
+    importDraft ??= csvEntries(await readCsvFile(file), car);
+    count = importDraft.length;
+    return requestGarage('/api/vehicles/' + car.id + '/fill-ups', 'POST', { entries: importDraft });
+  }, importForm.querySelector('.form-error'), importDialog, 'Could not save the CSV. Check the server connection and try again.', () => {
     page = 1;
     render();
     announce('Imported ' + number(count) + (count === 1 ? ' fill-up.' : ' fill-ups.'));
@@ -878,14 +860,13 @@ document.addEventListener('click', (event) => {
       detailDialog.close();
       openEntryForm(entry);
     } else {
-      showError(byId('detail-error'), 'This fill-up was already deleted in another tab.');
+      showError(byId('detail-error'), 'This fill-up was already deleted.');
     }
   }
   if (action === 'delete-entry' && window.confirm('Delete this fill-up?')) {
     const id = viewedEntryId;
-    saveChange(() => updateGarage((garage) => {
-      garage.entries = garage.entries.filter((entry) => entry.id !== id);
-    }), byId('detail-error'), detailDialog, 'Could not delete the fill-up. Please try again.', () => {
+    saveChange(() => requestGarage('/api/fill-ups/' + id, 'DELETE'),
+      byId('detail-error'), detailDialog, 'Could not delete the fill-up. Please try again.', () => {
       render();
       announce('Fill-up deleted.');
     });
@@ -911,28 +892,16 @@ async function initialize() {
     }));
   }
   try {
-    database = await openDatabase();
-    [state, selectedCarId] = await Promise.all([readGarage(), readGarageValue('selectedVehicle')]);
+    selectedCarId = localStorage.getItem('fuel-tracker.selectedVehicle');
   } catch {
-    database?.close();
-    database = undefined;
-    showStorageError();
+    // The garage can load even when local preferences are unavailable.
   }
-  if (database && 'BroadcastChannel' in window) {
-    channel = new BroadcastChannel(databaseName);
-    channel.onmessage = async () => {
-      try {
-        state = await readGarage();
-        render();
-      } catch {
-        showStorageError();
-      }
-    };
-  }
-  document.querySelectorAll('[data-action="add-car"]').forEach((button) => {
-    button.disabled = !database;
-  });
   resetHistoryView();
+  await refreshGarage();
+  const refreshWhenVisible = () => { if (!document.hidden) refreshGarage(); };
+  document.addEventListener('visibilitychange', refreshWhenVisible);
+  window.addEventListener('online', refreshWhenVisible);
+  setInterval(refreshWhenVisible, 5000);
 }
 
 initialize();

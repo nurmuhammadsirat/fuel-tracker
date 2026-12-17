@@ -8,22 +8,29 @@ With Docker running, build and start Fuel Tracker from the repository root, wher
 
 ```sh
 docker build -t fuel-tracker .
-docker run --rm -p 127.0.0.1:8080:80 fuel-tracker
+docker run --rm -p 127.0.0.1:8080:8080 -v fuel-tracker-data:/data fuel-tracker
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser. Press `Ctrl+C` to stop the container. NGINX serves the static app from `frontend/` at the site root. [NGINX Docker image](https://hub.docker.com/_/nginx)
+Open [http://localhost:8080](http://localhost:8080) in your browser. Press `Ctrl+C` to stop the container. Express serves the app and the API from the same address. The named volume keeps the SQLite database when the container is replaced.
 
 On Windows, run the commands from a Windows terminal or a WSL 2 distribution with Docker Desktop integration enabled. [Docker Desktop WSL 2 setup](https://docs.docker.com/desktop/features/wsl/#enable-docker-in-a-wsl-2-distribution)
 
 ## Run without Docker
 
-From the repository root, serve `frontend/` with Python 3.
+With Node.js 24 or newer installed, run these commands from the repository root.
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory frontend
+npm ci
+npm start
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser.
+Open [http://localhost:8080](http://localhost:8080) in your browser. Set `FUEL_TRACKER_PORT` to change the port or `FUEL_TRACKER_DATA_DIR` to change the database directory.
+
+## Use it on your phone and desktop
+
+Run one server on a computer on your home network. For Docker, replace the loopback port mapping with `-p <server-lan-ip>:8080:8080`, using the computer's LAN IP address. For a native Node.js run, set `FUEL_TRACKER_HOST` to that IP address when starting the server. Then open `http://<server-lan-ip>:8080` on both devices.
+
+Fuel Tracker provides one shared garage without a sign-in screen. Run it on a trusted private network.
 
 ## Features
 
@@ -62,6 +69,6 @@ Fuel Tracker validates the entire file before saving. Each successful import app
 
 ## Where your data lives
 
-Fuel Tracker stores vehicles, photos, and fill-ups in the browser's IndexedDB. Each browser profile and site address has its own garage. Your phone and desktop therefore have separate garages, even when they open the same site.
+The server stores vehicles, compressed photos, and fuel entries in SQLite. The database is `data/fuel-tracker.sqlite` for a native run and `/data/fuel-tracker.sqlite` in Docker. Back up the database and keep using the same volume when replacing the container.
 
-To reopen your garage after restarting or rebuilding the container, use the same browser profile and site address, including the protocol, hostname, and port. Clearing the site's browser data removes its saved records and photos.
+The backend starts with an empty garage. Create your vehicles and upload your saved CSV files to populate it. Open the same server URL on each device to see the shared records.

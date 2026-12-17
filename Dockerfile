@@ -1,3 +1,14 @@
-FROM nginx:stable-alpine
+FROM node:24-bookworm-slim
 
-COPY frontend/ /usr/share/nginx/html/
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && mkdir -p /data && chown node:node /data
+
+COPY backend/ backend/
+COPY frontend/ frontend/
+
+ENV FUEL_TRACKER_HOST=0.0.0.0 \
+    FUEL_TRACKER_DATA_DIR=/data
+EXPOSE 8080
+USER node
+CMD ["node", "backend/server.js"]

@@ -6,3 +6,10 @@ frontend/**
 !frontend/styles.css
 !frontend/favicon.ico
 !frontend/fill-ups-template.csv
+!backend/
+backend/**
+!backend/server.js
+!backend/store.js
+!backend/validation.js
+!package.json
+!package-lock.json
