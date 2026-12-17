@@ -36,6 +36,14 @@ Run one server on a computer on your home network. For Docker, replace the loopb
 
 Fuel Tracker provides one shared garage without a sign-in screen. Run it on a trusted private network.
 
+## Install on iPhone
+
+1. Open Fuel Tracker in Safari using the same server address you normally use on your phone.
+2. Tap **Share** and choose **Add to Home Screen**.
+3. Turn on **Open as Web App** if that option appears, then tap **Add**.
+
+Tap **Fuel Tracker** on your Home Screen to open the app in its own window. Your garage and fill-ups are available whenever the phone can reach the Fuel Tracker server. An HTTPS installation can also show a reconnect screen when the server is unreachable. [Apple’s iPhone installation guide](https://support.apple.com/en-nz/guide/iphone/iphea86e5236/ios)
+
 ## Features
 
 - **Garage** — Add a vehicle, set its default currency, and optionally enter its year and engine or trim. Add a photo to use as the dashboard header. Mark a vehicle as the default to select it automatically on any device using the same garage. Each vehicle has its own fuel log.

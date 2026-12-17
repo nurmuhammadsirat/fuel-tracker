@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Fuel Tracker",
+  "short_name": "Fuel Tracker",
+  "description": "Track fuel spending and consumption for your vehicles.",
+  "lang": "en-NZ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f2",
+  "theme_color": "#f5f6f2",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

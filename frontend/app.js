@@ -958,4 +958,10 @@ async function initialize() {
   setInterval(refreshWhenVisible, 5000);
 }
 
+if (window.isSecureContext && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch((error) => {
+    console.warn('Could not enable the Fuel Tracker reconnect screen.', error);
+  });
+}
+
 initialize();
